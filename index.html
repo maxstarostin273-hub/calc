@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мультимодальный калькулятор ставок</title>
+<style>
+  :root { --p: #2563eb; --bg: #f8fafc; --c: #fff; --t: #0f172a; --m: #64748b; --b: #e2e8f0; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--t); }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .st { font-size: 13px; padding: 6px 12px; border-radius: 20px; background: #e2e8f0; font-weight: 500; }
+  .ok { background: #dcfce7; color: #166534; }
+  .err { background: #fee2e2; color: #991b1b; }
+  .card { background: var(--c); border: 1px solid var(--b); border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--m); margin-bottom: 5px; }
+  input { width: 100%; padding: 10px 12px; border: 1px solid var(--b); border-radius: 8px; font-size: 14px; background: #fff; }
+  .btns { display: flex; gap: 6px; }
+  .btn { flex: 1; padding: 10px; border: 1px solid var(--b); border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
+  .btn.act { background: var(--p); color: #fff; border-color: var(--p); }
+  .res { margin-top: 18px; padding: 18px; border-radius: 10px; background: #eff6ff; border: 1px solid #bfdbfe; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+  .price { font-size: 28px; font-weight: 800; color: var(--p); }
+  .chain { font-size: 13.5px; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #dbeafe; line-height: 1.5; }
+  .breakdown { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 12.5px; color: #334155; }
+  .pill-item { background: #fff; padding: 4px 10px; border-radius: 6px; border: 1px solid #dbeafe; }
+  .copy-btn { padding: 9px 14px; background: var(--p); color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .copy-btn:hover { background: #1d4ed8; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--b); }
+  th { background: #f8fafc; color: var(--m); font-weight: 600; }
+  tr.best td { background: #f0fdf4; }
+  .badge { padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: #dcfce7; color: #166534; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h2 style="margin:0 0 4px">Умный калькулятор маршрутов (Авто + ЖД + Авто)</h2>
+      <div style="font-size:13px;color:var(--m)">Автоматический поиск минимальной ставки по всем 3 справочникам</div>
+    </div>
+    <div id="status" class="st">Загрузка базы...</div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label>Город отправления (поиск или выбор)</label>
+        <input list="listFrom" id="cFrom" placeholder="Начните вводить город...">
+        <datalist id="listFrom"></datalist>
+      </div>
+      <div>
+        <label>Город назначения (поиск или выбор)</label>
+        <input list="listTo" id="cTo" placeholder="Начните вводить город...">
+        <datalist id="listTo"></datalist>
+      </div>
+      <div>
+        <label>Контейнер</label>
+        <div class="btns">
+          <button type="button" class="btn act" data-s="20">20 футов</button>
+          <button type="button" class="btn" data-s="40">40 футов</button>
+        </div>
+      </div>
+      <div>
+        <label>Кол-во, шт.</label>
+        <input type="number" id="cQty" value="1" min="1">
+      </div>
+      <div>
+        <label>Маржа / доп. расходы (₽ / конт.)</label>
+        <input type="number" id="cExt" value="0" step="1000">
+      </div>
+    </div>
+
+    <div class="res">
+      <div>
+        <div style="font-size:11px;color:#475569;font-weight:700">ОПТИМАЛЬНАЯ ИТОГОВАЯ СТОИМОСТЬ</div>
+        <div class="price" id="rTot">Выберите города</div>
+        <div style="font-size:13px;color:var(--m);margin-top:2px" id="rSub">—</div>
+        <div class="breakdown" id="rBreak"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+        <div class="chain" id="rChain">Укажите город отправления и город назначения</div>
+        <button type="button" class="copy-btn" id="btnCopy">Скопировать расчёт для клиента</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:16px">Все доступные стыковки по выбранному направлению (от дешёвых к дорогим)</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Вариант</th>
+            <th>Станция отправления</th>
+            <th>Станция назначения</th>
+            <th>Авто 1</th>
+            <th>ЖД фрахт</th>
+            <th>Авто 2</th>
+            <th>Итого за 1 конт.</th>
+          </tr>
+        </thead>
+        <tbody id="tbAlt"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+let AUTO_FROM = [], RAIL = [], AUTO_TO = [], SIZE = "20", LAST_TEXT = "";
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("ru-RU") + " ₽";
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+
+function parseCSV(str) {
+  const arr = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i], n = str[i + 1];
+    if (c === '"' && q && n === '"') { cell += '"'; i++; }
+    else if (c === '"') q = !q;
+    else if (c === ',' && !q) { row.push(cell.trim()); cell = ""; }
+    else if ((c === '\n' || (c === '\r' && n === '\n')) && !q) {
+      if (c === '\r') i++;
+      row.push(cell.trim()); arr.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell.trim()); arr.push(row); }
+  return arr;
+}
+
+function num(v) {
+  if (!v || v === "-" || v.toLowerCase().includes("нет")) return null;
+  const n = parseFloat(v.replace(/[^\d.,]/g, "").replace(",", "."));
+  return (isNaN(n) || n >= 900000) ? null : Math.round(n);
+}
+
+function calculate() {
+  const cityFrom = $("cFrom").value.trim().toLowerCase();
+  const cityTo = $("cTo").value.trim().toLowerCase();
+  const qty = Math.max(1, parseInt($("cQty").value, 10) || 1);
+  const ext = parseFloat($("cExt").value) || 0;
+  const tb = $("tbAlt");
+  tb.innerHTML = "";
+  if (!cityFrom || !cityTo) return;
+
+  const leg1List = AUTO_FROM.filter(x => x.city.toLowerCase() === cityFrom);
+  const leg3List = AUTO_TO.filter(x => x.city.toLowerCase() === cityTo);
+  const routes = [];
+
+  leg1List.forEach(l1 => {
+    const p1 = SIZE === "20" ? l1.p20 : l1.p40;
+    if (p1 === null) return;
+    leg3List.forEach(l3 => {
+      const p3 = SIZE === "20" ? l3.p20 : l3.p40;
+      if (p3 === null) return;
+      const railMatch = RAIL.find(r => r.stFrom.toLowerCase() === l1.st.toLowerCase() && r.stTo.toLowerCase() === l3.st.toLowerCase());
+      if (!railMatch) return;
+      const p2 = SIZE === "20" ? railMatch.p20 : railMatch.p40;
+      if (p2 === null) return;
+      routes.push({ stFrom: l1.st, stTo: l3.st, p1, p2, p3, base: p1 + p2 + p3 });
+    });
+  });
+
+  routes.sort((a, b) => a.base - b.base);
+
+  if (routes.length === 0) {
+    $("rTot").textContent = "Нет маршрута";
+    $("rTot").style.color = "#991b1b";
+    $("rSub").textContent = "Не найдена связка станций для выбранных городов";
+    $("rBreak").innerHTML = "";
+    $("rChain").textContent = cap(cityFrom) + " → " + cap(cityTo);
+    LAST_TEXT = "";
+    return;
+  }
+
+  const best = routes[0];
+  const unitPrice = best.base + ext;
+  const totalPrice = unitPrice * qty;
+
+  $("rTot").style.color = "var(--p)";
+  $("rTot").textContent = fmt(totalPrice);
+  $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) + (qty > 1 ? " × " + qty + " шт." : "");
+  $("rBreak").innerHTML = '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span><span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span><span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' + (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '');
+  $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → ст. " + best.stTo + " → <b>" + cap($("cTo").value) + "</b>";
+
+  LAST_TEXT = "Расчёт перевозки (" + SIZE + "ф, " + qty + " шт.):\nМаршрут: " + cap($("cFrom").value) + " — " + cap($("cTo").value) + "\nСтанции: ст. " + best.stFrom + " — ст. " + best.stTo + "\nСтоимость за 1 конт.: " + fmt(unitPrice) + "\nИтого: " + fmt(totalPrice);
+
+  routes.forEach((r, idx) => {
+    const tr = document.createElement("tr");
+    if (idx === 0) tr.className = "best";
+    tr.innerHTML = "<td>" + (idx === 0 ? '<span class="badge">Мин. цена</span>' : "#" + (idx + 1)) + "</td><td>" + r.stFrom + "</td><td>" + r.stTo + "</td><td>" + fmt(r.p1) + "</td><td>" + fmt(r.p2) + "</td><td>" + fmt(r.p3) + "</td><td><b>" + fmt(r.base + ext) + "</b></td>";
+    tb.appendChild(tr);
+  });
+}
+
+async function init() {
+  try {
+    const t = "?t=" + Date.now();
+    const [t1, t2, t3] = await Promise.all([
+      fetch("u1.csv" + t).then(r => r.text()),
+      fetch("u2.csv" + t).then(r => r.text()),
+      fetch("u3.csv" + t).then(r => r.text())
+    ]);
+    parseCSV(t1).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_FROM.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]) }); });
+    parseCSV(t2).slice(1).forEach(r => { if (r[0] && r[1]) RAIL.push({ stFrom: r[0].trim(), stTo: r[1].trim(), p20: num(r[2]), p40: num(r[3]) }); });
+    parseCSV(t3).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_TO.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]) }); });
+
+    const cFrom = [...new Set(AUTO_FROM.map(x => x.city))].sort();
+    const cTo = [...new Set(AUTO_TO.map(x => x.city))].sort();
+    cFrom.forEach(c => $("listFrom").appendChild(new Option(c, c)));
+    cTo.forEach(c => $("listTo").appendChild(new Option(c, c)));
+
+    $("status").textContent = "✓ База активна (" + cFrom.length + " × " + cTo.length + " городов)";
+    $("status").className = "st ok";
+    $("cFrom").value = "Кириши";
+    $("cTo").value = "Владивосток";
+    calculate();
+  } catch (e) {
+    $("status").textContent = "⚠ Ошибка загрузки CSV файлов";
+    $("status").className = "st err";
+  }
+}
+
+$("cFrom").addEventListener("input", calculate);
+$("cTo").addEventListener("input", calculate);
+$("cQty").addEventListener("input", calculate);
+$("cExt").addEventListener("input", calculate);
+document.querySelectorAll(".btn").forEach(b => b.onclick = () => { document.querySelectorAll(".btn").forEach(x => x.classList.remove("act")); b.classList.add("act"); SIZE = b.dataset.s; calculate(); });
+$("btnCopy").onclick = () => { if (!LAST_TEXT) return; navigator.clipboard.writeText(LAST_TEXT); const old = $("btnCopy").textContent; $("btnCopy").textContent = "✓ Скопировано!"; setTimeout(() => $("btnCopy").textContent = old, 1500); };
+
+init();
+</script>
+</body>
+</html>
