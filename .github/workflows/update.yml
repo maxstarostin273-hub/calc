@@ -1,0 +1,27 @@
+name: Sync Google Sheets
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download CSV sheets
+        run: |
+          BASE="https://docs.google.com/spreadsheets/d/e/2PACX-1vR0Joy9cQEed459Pc97Govdo1OFE8XnpH6KsuP83w_F6dXn6MNNkfbDDR9h7v-4Lbmd6zy2mQ63VcIz/pub?"
+          curl -sL "${BASE}gid=1485756846&single=true&output=csv" -o u1.csv
+          curl -sL "${BASE}gid=2075095192&single=true&output=csv" -o u2.csv
+          curl -sL "${BASE}gid=1485080775&single=true&output=csv" -o u3.csv
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add u1.csv u2.csv u3.csv
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update tariffs" && git push)
