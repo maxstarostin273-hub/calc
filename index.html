@@ -200,14 +200,17 @@ function calculate() {
   $("rTot").textContent = fmt(totalPrice);
   $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) + (qty > 1 ? " × " + qty + " шт." : "");
   $("rBreak").innerHTML = '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span><span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span><span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' + (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '');
-  $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → ст. " + best.stTo + " → <b>" + cap($("cTo").value) + "</b>";
-  const isSea = ["южно-сахалинск (корсаков)", "магадан", "пкч", "петропавловск-камчатский"].some(c => cityTo.includes(c));
+  const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский", "калининград"].some(c => cityTo.includes(c));
+  const destLabel = (isSea ? "порт " : "ст. ") + best.stTo;
+
+  $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → " + destLabel + " → <b>" + cap($("cTo").value) + "</b>";
+
   const condText = cityFrom.includes("владивосток")
     ? ""
     : SIZE + "ф контейнер, задняя погрузка/выгрузка силами ГО/ГП, дверь-дверь, " + (isSea ? "авто+жд+море+авто" : "авто+жд+авто");
   $("rCond").textContent = condText;
 
-  LAST_TEXT = "Расчёт перевозки (" + SIZE + "ф, " + qty + " шт.):\nМаршрут: " + cap($("cFrom").value) + " — " + cap($("cTo").value) + "\nСтанции: ст. " + best.stFrom + " — ст. " + best.stTo + (condText ? "\nУсловия: " + condText : "") + "\nСтоимость за 1 конт.: " + fmt(unitPrice) + "\nИтого: " + fmt(totalPrice);
+  LAST_TEXT = "Расчёт перевозки (" + SIZE + "ф, " + qty + " шт.):\nМаршрут: " + cap($("cFrom").value) + " — " + cap($("cTo").value) + "\nПункты: ст. " + best.stFrom + " — " + destLabel + (condText ? "\nУсловия: " + condText : "") + "\nСтоимость за 1 конт.: " + fmt(unitPrice) + "\nИтого: " + fmt(totalPrice);
 
   routes.forEach((r, idx) => {
     const tr = document.createElement("tr");
