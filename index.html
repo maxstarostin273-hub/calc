@@ -348,8 +348,6 @@ $("btnReqSend").onclick = async () => {
              "\n\n--- Данные от клиента ---\nМасса груза: " + w + "\nНаименование: " + c + "\nМОП: " + m + "\nКомментарий: " + (n || "нет")
   };
 
-  };
-
 try {
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
