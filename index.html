@@ -200,8 +200,10 @@ function calculate() {
   $("rTot").textContent = fmt(totalPrice);
   $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) + (qty > 1 ? " × " + qty + " шт." : "");
   $("rBreak").innerHTML = '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span><span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span><span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' + (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '');
-  const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский", "калининград"].some(c => cityTo.includes(c));
+  const stToLow = best.stTo.toLowerCase();
+  const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский", "калининград"].some(c => stToLow.includes(c));
   const destLabel = (isSea ? "порт " : "ст. ") + best.stTo;
+
 
   $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → " + destLabel + " → <b>" + cap($("cTo").value) + "</b>";
 
