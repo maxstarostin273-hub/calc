@@ -201,7 +201,7 @@ function calculate() {
   $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) + (qty > 1 ? " × " + qty + " шт." : "");
   $("rBreak").innerHTML = '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span><span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span><span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' + (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '');
   $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → ст. " + best.stTo + " → <b>" + cap($("cTo").value) + "</b>";
-  const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский"].some(c => cityTo.includes(c));
+  const isSea = ["южно-сахалинск (корсаков)", "магадан", "пкч", "петропавловск-камчатский"].some(c => cityTo.includes(c));
   const condText = cityFrom.includes("владивосток")
     ? ""
     : SIZE + "ф контейнер, задняя погрузка/выгрузка силами ГО/ГП, дверь-дверь, " + (isSea ? "авто+жд+море+авто" : "авто+жд+авто");
