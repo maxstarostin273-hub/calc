@@ -38,6 +38,11 @@
 .drop-menu { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--b); border-radius: 8px; z-index: 100; box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
 .drop-item { padding: 11px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 15px; }
 .drop-item:hover, .drop-item:active { background: #eff6ff; }
+.req-btn { padding: 9px 14px; background: #0f172a; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.req-btn:hover { background: #334155; }
+.req-box { display: none; width: 100%; margin-top: 8px; padding-top: 14px; border-top: 1px dashed #bfdbfe; }
+.req-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+.req-status { font-size: 13px; font-weight: 600; margin-top: 8px; }
 
 </style>
 </head>
@@ -98,9 +103,34 @@
     
       <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end">
         <div class="chain" id="rChain">Укажите город отправления и город назначения</div>
-        <button type="button" class="copy-btn" id="btnCopy">Скопировать расчёт для клиента</button>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">
+          <button type="button" class="copy-btn" id="btnCopy">Скопировать расчёт для клиента</button>
+          <button type="button" class="req-btn" id="btnReqOpen">Проверить расчет и сроки</button>
+        </div>
+      </div>
+
+      <div class="req-box" id="reqBox">
+        <div class="req-grid">
+          <div>
+            <label>Масса груза (кг / т) *</label>
+            <input id="qWeight" placeholder="Например: 18 тонн">
+          </div>
+          <div>
+            <label>Краткое наименование груза *</label>
+            <input id="qCargo" placeholder="Например: оборудование">
+          </div>
+          <div>
+            <label>Комментарий / контакты (по желанию)</label>
+            <input id="qNote" placeholder="Телефон, имя или дата">
+          </div>
+          <div>
+            <button type="button" class="copy-btn" id="btnReqSend" style="width:100%">Отправить запрос</button>
+          </div>
+        </div>
+        <div class="req-status" id="reqStatus"></div>
       </div>
     </div>
+
   </div>
 
   <div class="card">
@@ -285,6 +315,52 @@ $("cQty").addEventListener("input", calculate);
 $("cExt").addEventListener("input", calculate);
 document.querySelectorAll(".btn").forEach(b => b.onclick = () => { document.querySelectorAll(".btn").forEach(x => x.classList.remove("act")); b.classList.add("act"); SIZE = b.dataset.s; calculate(); });
 $("btnCopy").onclick = () => { if (!LAST_TEXT) return; navigator.clipboard.writeText(LAST_TEXT); const old = $("btnCopy").textContent; $("btnCopy").textContent = "✓ Скопировано!"; setTimeout(() => $("btnCopy").textContent = old, 1500); };
+$("btnReqOpen").onclick = () => {
+  const box = $("reqBox");
+  box.style.display = box.style.display === "block" ? "none" : "block";
+};
+
+$("btnReqSend").onclick = async () => {
+  const w = $("qWeight").value.trim();
+  const c = $("qCargo").value.trim();
+  const n = $("qNote").value.trim();
+  const st = $("reqStatus");
+
+  if (!w || !c) {
+    st.style.color = "#991b1b";
+    st.textContent = "Укажите массу и наименование груза.";
+    return;
+  }
+
+  st.style.color = "var(--p)";
+  st.textContent = "Отправка запроса...";
+
+  const payload = {
+    access_key: "725ccee7-b642-4eb7-9a37-ef525ca3f5b8",
+    subject: "Запрос проверки расчёта: " + $("cFrom").value + " — " + $("cTo").value,
+    message: (LAST_TEXT || "Маршрут: " + $("cFrom").value + " — " + $("cTo").value) +
+             "\n\n--- Данные от клиента ---\nМасса груза: " + w + "\nНаименование: " + c + "\nКомментарий: " + (n || "нет")
+  };
+
+try {
+    const res = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success) {
+      st.style.color = "#166534";
+      st.textContent = "✓ Запрос отправлен! Мы проверим ставку и сроки.";
+      $("qWeight").value = ""; $("qCargo").value = ""; $("qNote").value = "";
+    } else {
+      throw new Error();
+    }
+  } catch (e) {
+    st.style.color = "#991b1b";
+    st.textContent = "Ошибка отправки. Проверьте ключ доступа или интернет.";
+  }
+};
 
 init();
 </script>
