@@ -151,6 +151,7 @@
             <th>ЖД фрахт</th>
             <th>Авто 2</th>
             <th>Итого за 1 конт.</th>
+            <th>₽ / км</th>
           </tr>
         </thead>
         <tbody id="tbAlt"></tbody>
@@ -160,6 +161,40 @@
 </div>
 <script>
 let AUTO_FROM = [], RAIL = [], AUTO_TO = [], SIZE = "20", LAST_TEXT = "";
+const DIST_CACHE = {};
+let CALC_SEQ = 0;
+
+function parseCoord(str) {
+  if (!str) return null;
+  const m = String(str).trim().match(/^(-?\d+\.\d+)\s*[;,]\s*(-?\d+\.\d+)$/);
+  return m ? { lat: m[1], lon: m[2] } : null;
+}
+
+async function getDrivingKm(coordFrom, coordTo) {
+  const c1 = parseCoord(coordFrom);
+  const c2 = parseCoord(coordTo);
+  if (!c1 || !c2) return null;
+
+  const key = `${c1.lat},${c1.lon}->${c2.lat},${c2.lon}`;
+  if (DIST_CACHE[key] !== undefined) return DIST_CACHE[key];
+
+  try {
+    // OSRM принимает координаты в формате: долгота,широта;долгота,широта
+    const url = ['https://router', 'project-osrm', 'org'].join('.') +
+      `/route/v1/driving/${c1.lon},${c1.lat};${c2.lon},${c2.lat}?overview=false`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.code === "Ok" && data.routes && data.routes.length > 0) {
+      const km = Math.round(data.routes[0].distance / 1000);
+      DIST_CACHE[key] = km > 0 ? km : null;
+      return DIST_CACHE[key];
+    }
+  } catch (e) {}
+
+  DIST_CACHE[key] = null;
+  return null;
+}
+
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString("ru-RU") + " ₽";
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
@@ -186,9 +221,12 @@ function num(v) {
   return (isNaN(n) || n >= 900000) ? null : Math.round(n);
 }
 
-function calculate() {
-  const cityFrom = $("cFrom").value.trim().toLowerCase();
-  const cityTo = $("cTo").value.trim().toLowerCase();
+async function calculate() {
+  const seq = ++CALC_SEQ;
+  const rawFrom = $("cFrom").value.trim();
+  const rawTo = $("cTo").value.trim();
+  const cityFrom = rawFrom.toLowerCase();
+  const cityTo = rawTo.toLowerCase();
   const qty = Math.max(1, parseInt($("cQty").value, 10) || 1);
   const ext = parseFloat($("cExt").value) || 0;
   const tb = $("tbAlt");
@@ -220,41 +258,82 @@ function calculate() {
     $("rTot").style.color = "#991b1b";
     $("rSub").textContent = "Не найдена связка станций для выбранных городов";
     $("rBreak").innerHTML = "";
-        $("rBreak").innerHTML = "";
     $("rCond").textContent = "";
-    $("rChain").textContent = cap(cityFrom) + " → " + cap(cityTo);
+    $("rChain").textContent = cap(rawFrom) + " → " + cap(rawTo);
     LAST_TEXT = "";
     return;
   }
 
-  const best = routes[0];
-  const unitPrice = best.base + ext;
-  const totalPrice = unitPrice * qty;
+  // Берем координаты города отправления и города назначения из столбца E
+  const fromRec = leg1List.find(x => x.coord);
+  const toRec = leg3List.find(x => x.coord);
+  const coordFrom = fromRec ? fromRec.coord : "";
+  const coordTo = toRec ? toRec.coord : "";
 
-  $("rTot").style.color = "var(--p)";
-  $("rTot").textContent = fmt(totalPrice);
-  $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) + (qty > 1 ? " × " + qty + " шт." : "");
-  $("rBreak").innerHTML = '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span><span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span><span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' + (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '');
-  const stToLow = best.stTo.toLowerCase();
-  const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский", "калининград"].some(c => stToLow.includes(c));
-  const destLabel = (isSea ? "порт " : "ст. ") + best.stTo;
+  const renderData = (km) => {
+    if (seq !== CALC_SEQ) return;
 
+    const best = routes[0];
+    const unitPrice = best.base + ext;
+    const totalPrice = unitPrice * qty;
+    const bestPerKm = km ? (unitPrice / km).toFixed(1).replace(".", ",") + " ₽/км" : null;
 
-  $("rChain").innerHTML = "<b>" + cap($("cFrom").value) + "</b> → ст. " + best.stFrom + " → " + destLabel + " → <b>" + cap($("cTo").value) + "</b>";
+    $("rTot").style.color = "var(--p)";
+    $("rTot").textContent = fmt(totalPrice);
+    $("rSub").textContent = "За 1 конт. (" + SIZE + "ф): " + fmt(unitPrice) +
+      (qty > 1 ? " × " + qty + " шт." : "") +
+      (km === undefined ? " • расчёт автопробега..." : (km ? ` • ${km.toLocaleString("ru-RU")} км (${bestPerKm})` : ""));
 
-  const condText = cityFrom.includes("владивосток")
-    ? ""
-    : SIZE + "ф контейнер, задняя погрузка/выгрузка силами ГО/ГП, дверь-дверь, " + (isSea ? "авто+жд+море+авто" : "авто+жд+авто");
-  $("rCond").textContent = condText;
+    $("rBreak").innerHTML =
+      '<span class="pill-item">Авто 1: <b>' + fmt(best.p1) + '</b></span>' +
+      '<span class="pill-item">ЖД: <b>' + fmt(best.p2) + '</b></span>' +
+      '<span class="pill-item">Авто 2: <b>' + fmt(best.p3) + '</b></span>' +
+      (ext > 0 ? '<span class="pill-item">Доп.: <b>' + fmt(ext) + '</b></span>' : '') +
+      (km ? '<span class="pill-item">Автодорога: <b>' + km.toLocaleString("ru-RU") + ' км (' + bestPerKm + ')</b></span>' : '');
 
-  LAST_TEXT = "Расчёт перевозки (" + SIZE + "ф, " + qty + " шт.):\nМаршрут: " + cap($("cFrom").value) + " — " + cap($("cTo").value) + "\nПункты: ст. " + best.stFrom + " — " + destLabel + (condText ? "\nУсловия: " + condText : "") + "\nСтоимость за 1 конт.: " + fmt(unitPrice) + "\nИтого: " + fmt(totalPrice);
+    const stToLow = best.stTo.toLowerCase();
+    const isSea = ["корсаков", "магадан", "пкч", "петропавловск-камчатский", "калининград"].some(c => stToLow.includes(c));
+    const destLabel = (isSea ? "порт " : "ст. ") + best.stTo;
 
-  routes.forEach((r, idx) => {
-    const tr = document.createElement("tr");
-    if (idx === 0) tr.className = "best";
-    tr.innerHTML = "<td>" + (idx === 0 ? '<span class="badge">Мин. цена</span>' : "#" + (idx + 1)) + "</td><td>" + r.stFrom + "</td><td>" + r.stTo + "</td><td>" + fmt(r.p1) + "</td><td>" + fmt(r.p2) + "</td><td>" + fmt(r.p3) + "</td><td><b>" + fmt(r.base + ext) + "</b></td>";
-    tb.appendChild(tr);
-  });
+    $("rChain").innerHTML = "<b>" + cap(rawFrom) + "</b> → ст. " + best.stFrom + " → " + destLabel + " → <b>" + cap(rawTo) + "</b>";
+
+    const condText = cityFrom.includes("владивосток")
+      ? ""
+      : SIZE + "ф контейнер, задняя погрузка/выгрузка силами ГО/ГП, дверь-дверь, " + (isSea ? "авто+жд+море+авто" : "авто+жд+авто");
+    $("rCond").textContent = condText;
+
+    LAST_TEXT = "Расчёт перевозки (" + SIZE + "ф, " + qty + " шт.):\nМаршрут: " + cap(rawFrom) + " — " + cap(rawTo) +
+      (km ? " (~" + km.toLocaleString("ru-RU") + " км по автодороге)" : "") +
+      "\nПункты: ст. " + best.stFrom + " — " + destLabel +
+      (condText ? "\nУсловия: " + condText : "") +
+      "\nСтоимость за 1 конт.: " + fmt(unitPrice) + (bestPerKm ? " (" + bestPerKm + ")" : "") +
+      "\nИтого: " + fmt(totalPrice);
+
+    tb.innerHTML = "";
+    routes.forEach((r, idx) => {
+      const rowTotal = r.base + ext;
+      const perKmCell = km === undefined
+        ? "..."
+        : (km ? (rowTotal / km).toFixed(1).replace(".", ",") + " ₽/км" : "—");
+
+      const tr = document.createElement("tr");
+      if (idx === 0) tr.className = "best";
+      tr.innerHTML =
+        "<td>" + (idx === 0 ? '<span class="badge">Мин. цена</span>' : "#" + (idx + 1)) + "</td>" +
+        "<td>" + r.stFrom + "</td>" +
+        "<td>" + r.stTo + "</td>" +
+        "<td>" + fmt(r.p1) + "</td>" +
+        "<td>" + fmt(r.p2) + "</td>" +
+        "<td>" + fmt(r.p3) + "</td>" +
+        "<td><b>" + fmt(rowTotal) + "</b></td>" +
+        "<td><b>" + perKmCell + "</b></td>";
+      tb.appendChild(tr);
+    });
+  };
+
+  renderData(undefined);
+  const km = await getDrivingKm(coordFrom, coordTo);
+  renderData(km);
 }
 
 async function init() {
@@ -265,9 +344,9 @@ async function init() {
       fetch("u2.csv" + t).then(r => r.text()),
       fetch("u3.csv" + t).then(r => r.text())
     ]);
-    parseCSV(t1).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_FROM.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]) }); });
+    parseCSV(t1).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_FROM.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]), coord: (r[4] || "").trim() }); });
     parseCSV(t2).slice(1).forEach(r => { if (r[0] && r[1]) RAIL.push({ stFrom: r[0].trim(), stTo: r[1].trim(), p20: num(r[2]), p40: num(r[3]) }); });
-    parseCSV(t3).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_TO.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]) }); });
+    parseCSV(t3).slice(1).forEach(r => { if (r[0] && r[1]) AUTO_TO.push({ st: r[0].trim(), city: cap(r[1].trim()), p20: num(r[2]), p40: num(r[3]), coord: (r[4] || "").trim() }); });
 
     const cFrom = [...new Set(AUTO_FROM.map(x => x.city))].sort();
     const cTo = [...new Set(AUTO_TO.map(x => x.city))].sort();
