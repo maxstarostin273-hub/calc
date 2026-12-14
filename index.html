@@ -32,6 +32,13 @@
   th { background: #f8fafc; color: var(--m); font-weight: 600; }
   tr.best td { background: #f0fdf4; }
   .badge { padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: #dcfce7; color: #166534; }
+  .field-box { position: relative; }
+.field-box input { padding-right: 36px; font-size: 16px; }
+.clear-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; font-size: 18px; color: var(--m); cursor: pointer; padding: 4px 6px; line-height: 1; }
+.drop-menu { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--b); border-radius: 8px; z-index: 100; box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
+.drop-item { padding: 11px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 15px; }
+.drop-item:hover, .drop-item:active { background: #eff6ff; }
+
 </style>
 </head>
 <body>
@@ -46,16 +53,23 @@
 
   <div class="card">
     <div class="grid">
-      <div>
-        <label>Город отправления (поиск или выбор)</label>
-        <input list="listFrom" id="cFrom" placeholder="Начните вводить город...">
-        <datalist id="listFrom"></datalist>
-      </div>
-      <div>
-        <label>Город назначения (поиск или выбор)</label>
-        <input list="listTo" id="cTo" placeholder="Начните вводить город...">
-        <datalist id="listTo"></datalist>
-      </div>
+                 <div>
+                <label>Город отправления (поиск или выбор)</label>
+                <div class="field-box">
+                    <input id="cFrom" autocomplete="off" placeholder="Начните вводить город...">
+                    <button type="button" class="clear-x" data-for="cFrom" title="Очистить">✕</button>
+                    <div class="drop-menu" id="menuFrom"></div>
+                </div>
+            </div>
+            <div>
+                <label>Город назначения (поиск или выбор)</label>
+                <div class="field-box">
+                    <input id="cTo" autocomplete="off" placeholder="Начните вводить город...">
+                    <button type="button" class="clear-x" data-for="cTo" title="Очистить">✕</button>
+                    <div class="drop-menu" id="menuTo"></div>
+                </div>
+            </div>
+
       <div>
         <label>Контейнер</label>
         <div class="btns">
@@ -208,8 +222,37 @@ async function init() {
 
     const cFrom = [...new Set(AUTO_FROM.map(x => x.city))].sort();
     const cTo = [...new Set(AUTO_TO.map(x => x.city))].sort();
-    cFrom.forEach(c => $("listFrom").appendChild(new Option(c, c)));
-    cTo.forEach(c => $("listTo").appendChild(new Option(c, c)));
+                function setupDropdown(inpId, menuId, rawList) {
+                const inp = $(inpId), menu = $(menuId);
+                const sorted = [...rawList].sort((a, b) => a.localeCompare(b, "ru"));
+                const show = (txt = "") => {
+                    const q = txt.trim().toLowerCase();
+                    const filtered = sorted.filter(item => item.toLowerCase().includes(q));
+                    menu.innerHTML = filtered.map(item => `<div class="drop-item">${item}</div>`).join("");
+                    menu.style.display = filtered.length ? "block" : "none";
+                };
+                inp.addEventListener("focus", () => show(inp.value));
+                inp.addEventListener("input", () => show(inp.value));
+                menu.addEventListener("click", e => {
+                    if (e.target.classList.contains("drop-item")) {
+                        inp.value = e.target.textContent;
+                        menu.style.display = "none";
+                        calculate();
+                    }
+                });
+                document.querySelector(`.clear-x[data-for="${inpId}"]`).addEventListener("click", () => {
+                    inp.value = "";
+                    inp.focus();
+                    show("");
+                    calculate();
+                });
+                document.addEventListener("click", e => {
+                    if (!inp.parentElement.contains(e.target)) menu.style.display = "none";
+                });
+            }
+
+            setupDropdown("cFrom", "menuFrom", cFrom);
+            setupDropdown("cTo", "menuTo", cTo);
 
     $("status").textContent = "✓ База активна (" + cFrom.length + " × " + cTo.length + " городов)";
     $("status").className = "st ok";
