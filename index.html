@@ -119,6 +119,11 @@
             <label>Краткое наименование груза *</label>
             <input id="qCargo" placeholder="Например: оборудование">
           </div>
+                    <div>
+            <label>МОП *</label>
+            <input id="qMop" placeholder="Укажите МОП">
+          </div>
+
           <div>
             <label>Комментарий / контакты (по желанию)</label>
             <input id="qNote" placeholder="Телефон, имя или дата">
@@ -321,14 +326,15 @@ $("btnReqOpen").onclick = () => {
 };
 
 $("btnReqSend").onclick = async () => {
-  const w = $("qWeight").value.trim();
+    const w = $("qWeight").value.trim();
   const c = $("qCargo").value.trim();
+  const m = $("qMop").value.trim();
   const n = $("qNote").value.trim();
   const st = $("reqStatus");
 
-  if (!w || !c) {
+  if (!w || !c || !m) {
     st.style.color = "#991b1b";
-    st.textContent = "Укажите массу и наименование груза.";
+    st.textContent = "Укажите массу, наименование груза и МОП.";
     return;
   }
 
@@ -339,7 +345,9 @@ $("btnReqSend").onclick = async () => {
     access_key: "725ccee7-b642-4eb7-9a37-ef525ca3f5b8",
     subject: "Запрос проверки расчёта: " + $("cFrom").value + " — " + $("cTo").value,
     message: (LAST_TEXT || "Маршрут: " + $("cFrom").value + " — " + $("cTo").value) +
-             "\n\n--- Данные от клиента ---\nМасса груза: " + w + "\nНаименование: " + c + "\nКомментарий: " + (n || "нет")
+             "\n\n--- Данные от клиента ---\nМасса груза: " + w + "\nНаименование: " + c + "\nМОП: " + m + "\nКомментарий: " + (n || "нет")
+  };
+
   };
 
 try {
@@ -352,7 +360,7 @@ try {
     if (data.success) {
       st.style.color = "#166534";
       st.textContent = "✓ Запрос отправлен! Мы проверим ставку и сроки.";
-      $("qWeight").value = ""; $("qCargo").value = ""; $("qNote").value = "";
+          $("qWeight").value = ""; $("qCargo").value = ""; $("qMop").value = ""; $("qNote").value = "";
     } else {
       throw new Error();
     }
